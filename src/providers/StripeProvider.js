@@ -20,7 +20,9 @@ class StripeProvider extends PaymentProvider {
 
   async createPayment({ orderId, amount, currency, description, redirectUrl }) {
     const FREE_SHIPPING_THRESHOLD = 5000; // 50€ en centimes
-    const shippingCost = amount >= FREE_SHIPPING_THRESHOLD ? 0 : 500;
+    // Frais de port = 4,99 € comme sur le site. Le site n'envoie plus de ligne « Livraison » :
+    // les frais ne sont comptés qu'ici (avant, ils l'étaient deux fois sous 45 € d'achat).
+    const shippingCost = amount >= FREE_SHIPPING_THRESHOLD ? 0 : 499;
 
     const session = await this.stripe.checkout.sessions.create({
       mode: 'payment',
