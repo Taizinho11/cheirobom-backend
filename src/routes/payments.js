@@ -149,7 +149,8 @@ router.get('/test-cancel', testModeOnly, (req, res) => {
  */
 router.get('/:paymentId/status', async (req, res, next) => {
   try {
-    const status = await paymentService.getStatus(req.params.paymentId);
+    // Route publique : l'adresse et le téléphone du client n'en sortent pas.
+    const { shipping, phone, ...status } = await paymentService.getStatus(req.params.paymentId);
     res.json(status);
   } catch (err) {
     next(err);
