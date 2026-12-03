@@ -4,6 +4,7 @@ const store = require('../store');
 const orderService = require('../services/OrderService');
 const paymentService = require('../services/PaymentService');
 const emailService = require('../services/EmailService');
+const { verifyCart } = require('../services/PriceGuard');
 
 
 const router = Router();
@@ -26,6 +27,10 @@ router.post('/', async (req, res, next) => {
         return res.status(400).json({ error: 'Chaque article doit avoir name, price (en euros) et qty' });
       }
     }
+
+    // Les prix viennent du navigateur : on les compare au catalogue publié avant tout paiement.
+    const check = await verifyCart(items);
+    if (!check.ok) return res.status(409).json({ error: check.message });
 
     const orderId = `ORD-${uuidv4().slice(0, 8).toUpperCase()}`;
 
