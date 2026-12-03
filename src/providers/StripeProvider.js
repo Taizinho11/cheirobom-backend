@@ -18,7 +18,7 @@ class StripeProvider extends PaymentProvider {
     if (!this.webhookSecret) console.warn('STRIPE_WEBHOOK_SECRET absent — la signature des webhooks ne sera pas vérifiée');
   }
 
-  async createPayment({ orderId, amount, currency, description, redirectUrl }) {
+  async createPayment({ orderId, amount, currency, description, redirectUrl, metadata }) {
     const FREE_SHIPPING_THRESHOLD = 5000; // 50€ en centimes
     // Frais de port = 4,99 € comme sur le site. Le site n'envoie plus de ligne « Livraison » :
     // les frais ne sont comptés qu'ici (avant, ils l'étaient deux fois sous 45 € d'achat).
@@ -37,7 +37,7 @@ class StripeProvider extends PaymentProvider {
       success_url: `${redirectUrl}&session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${redirectUrl}&payment=cancelled`,
       client_reference_id: orderId,
-      metadata: { orderId },
+      metadata: { ...metadata, orderId },
 
       // ✅ AJOUT 1 — Demande l'adresse de livraison au client
       shipping_address_collection: {

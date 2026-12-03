@@ -21,6 +21,18 @@ router.get('/return', async (req, res) => {
   const order = orderId ? orderService.get(orderId) : null;
 
   if (!order) {
+    // Serveur redémarré : Stripe confirme lui-même le paiement du client qui revient.
+    const sessionId = req.query.session_id;
+    if (orderId && sessionId) {
+      try {
+        const status = await paymentService.getStatus(sessionId);
+        if (status.paid && status.metadata?.orderId === orderId) {
+          return res.redirect(`${config.urls.frontend}?payment=success&orderId=${encodeURIComponent(orderId)}`);
+        }
+      } catch (err) {
+        console.error('Vérification du statut paiement échouée :', err.message);
+      }
+    }
     return res.redirect(`${config.urls.frontend}?payment=error`);
   }
 
@@ -149,9 +161,9 @@ router.get('/test-cancel', testModeOnly, (req, res) => {
  */
 router.get('/:paymentId/status', async (req, res, next) => {
   try {
-    // Route publique : l'adresse et le téléphone du client n'en sortent pas.
-    const { shipping, phone, ...status } = await paymentService.getStatus(req.params.paymentId);
-    res.json(status);
+    // Route publique : aucune donnée du client (adresse, téléphone, nom, e-mail) n'en sort.
+    const { shipping, phone, metadata, ...status } = await paymentService.getStatus(req.params.paymentId);
+    res.json({ ...status, orderId: metadata?.orderId ?? null });
   } catch (err) {
     next(err);
   }

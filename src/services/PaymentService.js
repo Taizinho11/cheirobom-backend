@@ -8,6 +8,7 @@ const PayPalProvider = require('../providers/PayPalProvider');
 const StripeProvider = require('../providers/StripeProvider');
 const TestProvider = require('../providers/TestProvider');
 const { withPaymentDetails } = require('./paymentDetails');
+const { packOrder, restoreOrder } = require('./orderMetadata');
 
 function buildProvider() {
   switch (config.payment.provider) {
@@ -45,7 +46,7 @@ class PaymentService {
       description,
       redirectUrl: `${config.urls.backend}/api/payments/return?orderId=${orderId}`,
       webhookUrl: `${config.urls.backend}/api/payments/webhook`,
-      metadata: { orderId },
+      metadata: { orderId, ...packOrder(order) },
     });
 
     store.linkPayment(paymentId, orderId);
@@ -63,12 +64,12 @@ class PaymentService {
     const { paymentId, paid, status } = result;
 
     const orderId = store.getOrderIdByPayment(paymentId);
-    if (orderId) {
-      const order = orderService.updateStatus(orderId, paid ? 'paid' : status);
-      if (paid && order) {
-        emailService.onPaymentConfirmed(withPaymentDetails(order, result))
-          .catch(err => console.error('Email error:', err));
-      }
+    let order = orderId ? orderService.updateStatus(orderId, paid ? 'paid' : status) : null;
+    // Serveur redémarré depuis la commande : on la reconstruit à partir de la session Stripe.
+    if (!order && paid) order = restoreOrder(result);
+    if (paid && order) {
+      emailService.onPaymentConfirmed(withPaymentDetails(order, result))
+        .catch(err => console.error('Email error:', err));
     }
 
     return result;
