@@ -14,11 +14,37 @@ function fmtPrice(centimes) {
 
 function fmtAddress(shipping = {}) {
   const parts = [
+    shipping.name,
     shipping.address,
     [shipping.postal, shipping.city].filter(Boolean).join(' '),
     shipping.country,
   ].filter(Boolean);
   return parts.length ? parts.join(', ') : '—';
+}
+
+// Les saisies des clients sont échappées avant d'être insérées dans le HTML du mail.
+function esc(value) {
+  return String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function detailRow(label, value) {
+  const cell = 'padding:10px 14px;border-bottom:1px solid #e8e0d0;';
+  return `<tr>
+        <td style="${cell}font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#9a8870;">${label}</td>
+        <td style="${cell}font-size:13px;color:#2c2414;">${esc(value)}</td>
+      </tr>`;
+}
+
+// Articles, mode de livraison, adresse et téléphone : tout ce qu'il faut pour préparer l'envoi.
+function deliveryRows(order) {
+  const items = (order.items || []).map(i => `${i.quantity} × ${i.name}`).join(' | ');
+  const fee = order.shippingCost > 0 ? ` (${fmtPrice(order.shippingCost)})` : '';
+  return [
+    detailRow('Articles', items || '—'),
+    detailRow('Mode de livraison', order.deliveryMode ? order.deliveryMode + fee : '—'),
+    detailRow('Adresse livraison', fmtAddress(order.shipping)),
+    detailRow('Téléphone', order.phone || '—'),
+  ].join('');
 }
 
 function buildClient() {
@@ -243,17 +269,14 @@ function paymentConfirmedAdminHtml(order) {
         <td style="padding:10px 14px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#9a8870;border-bottom:1px solid #e8e0d0;">Email</td>
         <td style="padding:10px 14px;font-size:13px;color:#2c2414;border-bottom:1px solid #e8e0d0;">${customer.email || '—'}</td>
       </tr>
-      <tr>
-        <td style="padding:10px 14px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#9a8870;border-bottom:1px solid #e8e0d0;">Adresse livraison</td>
-        <td style="padding:10px 14px;font-size:13px;color:#2c2414;border-bottom:1px solid #e8e0d0;">${fmtAddress(shipping)}</td>
-      </tr>
+      ${deliveryRows(order)}
       <tr>
         <td style="padding:10px 14px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#9a8870;border-bottom:1px solid #e8e0d0;">ID Paiement</td>
         <td style="padding:10px 14px;font-size:13px;color:#2c2414;border-bottom:1px solid #e8e0d0;">${paymentId || '—'}</td>
       </tr>
       <tr>
         <td style="padding:10px 14px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#9a8870;">Montant encaissé</td>
-        <td style="padding:10px 14px;font-family:Georgia,serif;font-size:20px;color:#c9a05a;">${fmtPrice(total)}</td>
+        <td style="padding:10px 14px;font-family:Georgia,serif;font-size:20px;color:#c9a05a;">${fmtPrice(order.amountPaid ?? total)}</td>
       </tr>
     </table>
 

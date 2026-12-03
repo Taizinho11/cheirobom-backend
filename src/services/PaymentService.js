@@ -7,6 +7,7 @@ const SumUpProvider = require('../providers/SumUpProvider');
 const PayPalProvider = require('../providers/PayPalProvider');
 const StripeProvider = require('../providers/StripeProvider');
 const TestProvider = require('../providers/TestProvider');
+const { withPaymentDetails } = require('./paymentDetails');
 
 function buildProvider() {
   switch (config.payment.provider) {
@@ -65,7 +66,8 @@ class PaymentService {
     if (orderId) {
       const order = orderService.updateStatus(orderId, paid ? 'paid' : status);
       if (paid && order) {
-        emailService.onPaymentConfirmed(order).catch(err => console.error('Email error:', err));
+        emailService.onPaymentConfirmed(withPaymentDetails(order, result))
+          .catch(err => console.error('Email error:', err));
       }
     }
 

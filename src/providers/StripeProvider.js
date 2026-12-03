@@ -78,7 +78,11 @@ class StripeProvider extends PaymentProvider {
   }
 
   async getPayment(paymentId) {
-    const session = await this.stripe.checkout.sessions.retrieve(paymentId);
+    const session = await this.stripe.checkout.sessions.retrieve(paymentId, {
+      expand: ['shipping_cost.shipping_rate'],
+    });
+    // Depuis les versions récentes de l'API Stripe, l'adresse est dans collected_information.
+    const shipping = session.collected_information?.shipping_details ?? session.shipping_details ?? null;
     return {
       paymentId: session.id,
       status: STATUS_MAP[session.status] ?? session.status,
@@ -87,8 +91,10 @@ class StripeProvider extends PaymentProvider {
       currency: (session.currency ?? 'eur').toUpperCase(),
       metadata: session.metadata ?? {},
       // ✅ Adresse et livraison récupérables ici
-      shipping: session.shipping_details ?? null,
-      shippingCost: session.shipping_cost ?? null,
+      shipping,
+      shippingCost: session.shipping_cost?.amount_total ?? null,
+      deliveryMode: session.shipping_cost?.shipping_rate?.display_name ?? null,
+      phone: session.customer_details?.phone ?? null,
     };
   }
 

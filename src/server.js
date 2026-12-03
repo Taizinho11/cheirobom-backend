@@ -47,6 +47,7 @@ app.get('/api/health', (req, res) => {
     env: config.nodeEnv,
     emailConfigured: !!process.env.RESEND_API_KEY,
     priceCheck: true,
+    paymentMailDetails: true,
     lastEmail: require('./services/EmailService').lastSend || null,
     time: new Date().toISOString(),
   });
