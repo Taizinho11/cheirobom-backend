@@ -10,6 +10,8 @@ const checkoutRouter = require('./routes/checkout');
 const reviewsRouter = require('./routes/reviews');
 
 const app = express();
+// Render place un relais devant le serveur : nécessaire pour reconnaître l'adresse de chaque visiteur.
+app.set('trust proxy', 1);
 
 const allowedOrigins = [
   config.cors.origin,
@@ -19,13 +21,16 @@ const allowedOrigins = [
   'https://www.cheirobom.fr',
 ].filter(Boolean);
 
-app.use(cors({
+const corsCheck = cors({
   origin: (origin, cb) => {
     if (!origin || allowedOrigins.includes(origin)) return cb(null, true);
     cb(new Error(`CORS bloqué : ${origin}`));
   },
   credentials: true,
-}));
+});
+// La page de vérification d'un avis est servie par ce serveur lui-même (protégée par sa signature).
+const MODERATION = /^\/api\/reviews\/[^/]+\/moderation\/?$/;
+app.use((req, res, next) => (MODERATION.test(req.path) ? next() : corsCheck(req, res, next)));
 
 // Le webhook Stripe nécessite le raw body pour vérifier la signature (doit être avant express.json)
 app.use('/api/payments/webhook', express.raw({ type: 'application/json' }));
@@ -49,6 +54,7 @@ app.get('/api/health', (req, res) => {
     priceCheck: true,
     paymentMailDetails: true,
     orderSavedInStripe: true,
+    instantReviews: true,
     lastEmail: require('./services/EmailService').lastSend || null,
     time: new Date().toISOString(),
   });

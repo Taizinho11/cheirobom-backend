@@ -336,7 +336,11 @@ class EmailService {
     });
   }
 
-  async sendReviewNotification({ prenom, email, parfum, note, commentaire }) {
+  async sendReviewNotification({ prenom, email, parfum, note, commentaire, moderationUrl }) {
+    const check = moderationUrl
+      ? `<p style="margin:22px 0 0;font-size:14px;color:#2c2414;">Cet avis est <strong>déjà en ligne</strong>.</p>
+      <p style="margin:14px 0 0;"><a href="${esc(moderationUrl)}" style="display:inline-block;padding:12px 22px;background:#2c2414;color:#fff;border-radius:24px;text-decoration:none;font-size:13px;">Vérifier ou retirer cet avis</a></p>`
+      : `<p style="margin:22px 0 0;font-size:14px;color:#9b3322;">Cet avis n’a <strong>pas</strong> pu être publié automatiquement.</p>`;
     const stars = '★'.repeat(note) + '☆'.repeat(5 - note);
     const html = baseLayout(`
       <h2 style="margin:0 0 24px;font-family:Georgia,serif;font-size:20px;font-weight:400;color:#2c2414;letter-spacing:.06em;">
@@ -345,15 +349,15 @@ class EmailService {
       <table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;">
         <tr>
           <td style="padding:10px 0;border-bottom:1px solid #f0e8d8;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:#9a8870;width:140px;">Prénom</td>
-          <td style="padding:10px 0;border-bottom:1px solid #f0e8d8;font-size:14px;color:#2c2414;">${prenom}</td>
+          <td style="padding:10px 0;border-bottom:1px solid #f0e8d8;font-size:14px;color:#2c2414;">${esc(prenom)}</td>
         </tr>
         <tr>
           <td style="padding:10px 0;border-bottom:1px solid #f0e8d8;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:#9a8870;">Email</td>
-          <td style="padding:10px 0;border-bottom:1px solid #f0e8d8;font-size:14px;color:#2c2414;">${email}</td>
+          <td style="padding:10px 0;border-bottom:1px solid #f0e8d8;font-size:14px;color:#2c2414;">${esc(email)}</td>
         </tr>
         <tr>
           <td style="padding:10px 0;border-bottom:1px solid #f0e8d8;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:#9a8870;">Parfum</td>
-          <td style="padding:10px 0;border-bottom:1px solid #f0e8d8;font-size:14px;color:#2c2414;">${parfum}</td>
+          <td style="padding:10px 0;border-bottom:1px solid #f0e8d8;font-size:14px;color:#2c2414;">${esc(parfum)}</td>
         </tr>
         <tr>
           <td style="padding:10px 0;border-bottom:1px solid #f0e8d8;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:#9a8870;">Note</td>
@@ -364,7 +368,8 @@ class EmailService {
           <td style="padding:14px 0 6px;"></td>
         </tr>
       </table>
-      <p style="margin:0;padding:16px;background:#faf6ef;border-left:3px solid #c9a05a;font-size:14px;line-height:1.7;color:#2c2414;font-style:italic;">${commentaire}</p>
+      <p style="margin:0;padding:16px;background:#faf6ef;border-left:3px solid #c9a05a;font-size:14px;line-height:1.7;color:#2c2414;font-style:italic;">${esc(commentaire)}</p>
+      ${check}
     `);
 
     await this._send({
