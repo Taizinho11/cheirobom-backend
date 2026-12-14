@@ -8,6 +8,7 @@ const ordersRouter = require('./routes/orders');
 const paymentsRouter = require('./routes/payments');
 const checkoutRouter = require('./routes/checkout');
 const reviewsRouter = require('./routes/reviews');
+const withdrawalRouter = require('./routes/withdrawal');
 
 const app = express();
 // Render place un relais devant le serveur : nécessaire pour reconnaître l'adresse de chaque visiteur.
@@ -45,6 +46,7 @@ app.use('/api/orders', ordersRouter);
 app.use('/api/payments', paymentsRouter);
 app.use('/api/checkout', checkoutRouter);
 app.use('/api/reviews', reviewsRouter);
+app.use('/api/retractation', withdrawalRouter);
 
 app.get('/api/health', (req, res) => {
   res.json({
@@ -56,6 +58,7 @@ app.get('/api/health', (req, res) => {
     paymentMailDetails: true,
     orderSavedInStripe: true,
     instantReviews: true,
+    onlineWithdrawal: true,
     lastEmail: require('./services/EmailService').lastSend || null,
     time: new Date().toISOString(),
   });

@@ -1,7 +1,8 @@
 const { Resend } = require('resend');
 
 const ADMIN_EMAIL  = 'boutique.cheirobom@gmail.com';
-const FROM_ADDRESS = 'onboarding@resend.dev';
+// MAIL_FROM : à définir une fois le domaine vérifié chez Resend (sinon les clients ne reçoivent rien).
+const FROM_ADDRESS = process.env.MAIL_FROM || 'onboarding@resend.dev';
 const FROM_NAME    = 'Cheirobom';
 
 // Prix stockés en centimes dans checkout.js → on divise par 100
@@ -287,6 +288,21 @@ function paymentConfirmedAdminHtml(order) {
   return baseLayout(body);
 }
 
+// ── Rétractation ─────────────────────────────────────────────────────────────
+
+function withdrawalHtml(w, intro) {
+  return baseLayout(`
+    <p style="margin:0 0 20px;font-size:14px;line-height:1.7;">${intro}</p>
+    <table cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;">
+      ${detailRow('Référence', w.reference)}
+      ${detailRow('Reçue le', w.date)}
+      ${detailRow('Nom', w.nom)}
+      ${detailRow('E-mail', w.email)}
+      ${detailRow('Commande', w.commande)}
+      ${detailRow('Produits concernés', w.produits || 'Toute la commande')}
+    </table>`);
+}
+
 // ── EmailService ─────────────────────────────────────────────────────────────
 
 class EmailService {
@@ -377,6 +393,26 @@ class EmailService {
       subject: `⭐ Nouvel avis — ${prenom} (${stars})`,
       html,
     });
+  }
+
+  // Rétractation en ligne : la boutique d'abord (obligatoire), puis l'accusé de réception au client.
+  async onWithdrawal(w) {
+    if (!process.env.RESEND_API_KEY) throw new Error('RESEND_API_KEY manquant');
+    await this._send({
+      to: ADMIN_EMAIL,
+      subject: `↩️ Rétractation ${w.reference} — commande ${w.commande}`,
+      html: withdrawalHtml(w, 'Demande de rétractation reçue. Vérifiez que le client a bien reçu son accusé de réception.'),
+    });
+    try {
+      await this._send({
+        to: w.email,
+        subject: `Accusé de réception de votre rétractation — ${w.reference}`,
+        html: withdrawalHtml(w, 'Nous accusons réception de votre rétractation. Renvoyez les produits dans les 14 jours à : Cheirobom, 241 chemin des Petits Brusquets, 06220 Vallauris. Conditions de retour et de remboursement : cheirobom.fr/cgv.html'),
+      });
+      return { ackSent: true };
+    } catch (err) {
+      return { ackSent: false };
+    }
   }
 
   // Appelé quand le paiement est confirmé (statut 'paid')
