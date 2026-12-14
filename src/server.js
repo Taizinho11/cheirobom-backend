@@ -19,6 +19,7 @@ const allowedOrigins = [
   'https://cheirobom-site.vercel.app',
   'https://cheirobom.fr',
   'https://www.cheirobom.fr',
+  'https://cheirobom-frontend.onrender.com',
 ].filter(Boolean);
 
 const corsCheck = cors({
