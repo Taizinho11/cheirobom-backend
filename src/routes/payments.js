@@ -27,6 +27,8 @@ router.get('/return', async (req, res) => {
       try {
         const status = await paymentService.getStatus(sessionId);
         if (status.paid && status.metadata?.orderId === orderId) {
+          // Filet de sécurité si le webhook n'arrive pas.
+          paymentService.notifyPaid(status).catch(err => console.error('Email error:', err.message));
           return res.redirect(`${config.urls.frontend}?payment=success&orderId=${encodeURIComponent(orderId)}`);
         }
       } catch (err) {
@@ -42,6 +44,7 @@ router.get('/return', async (req, res) => {
       const status = await paymentService.getStatus(order.paymentId);
       if (status.paid) {
         orderService.updateStatus(orderId, 'paid');
+        paymentService.notifyPaid(status).catch(err => console.error('Email error:', err.message));
         return res.redirect(`${config.urls.frontend}?payment=success&orderId=${orderId}`);
       }
       if (status.status === 'failed' || status.status === 'cancelled') {
@@ -61,15 +64,16 @@ router.get('/return', async (req, res) => {
 /**
  * POST /api/payments/webhook
  * Notification asynchrone du provider.
- * Toujours répondre 200 pour éviter les boucles de retry.
+ * En cas d'échec, on répond 500 pour que Stripe réessaie.
  */
 router.post('/webhook', async (req, res) => {
   try {
     await paymentService.handleWebhook(req.body, req.headers);
+    res.status(200).send('OK');
   } catch (err) {
     console.error('Erreur webhook :', err.message);
+    res.status(500).send('Erreur');
   }
-  res.status(200).send('OK');
 });
 
 /**

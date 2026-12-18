@@ -110,7 +110,7 @@ function baseLayout(bodyHtml) {
 function itemsTable(items = []) {
   const rows = items.map(item => `
     <tr>
-      <td style="padding:10px 12px;border-bottom:1px solid #f0e8d8;font-size:13px;color:#2c2414;">${item.name}</td>
+      <td style="padding:10px 12px;border-bottom:1px solid #f0e8d8;font-size:13px;color:#2c2414;">${esc(item.name)}</td>
       <td style="padding:10px 12px;border-bottom:1px solid #f0e8d8;font-size:13px;color:#6b5a3a;text-align:center;">${item.quantity || item.qty || 1}</td>
       <td style="padding:10px 12px;border-bottom:1px solid #f0e8d8;font-size:13px;color:#2c2414;text-align:right;white-space:nowrap;">${fmtPrice((item.price) * (item.quantity || item.qty || 1))}</td>
     </tr>`).join('');
@@ -137,7 +137,7 @@ function newOrderAdminHtml(order) {
   const body = `
     <!-- Badge statut -->
     <div style="background:#f5f0e8;border-left:3px solid #c9a05a;padding:14px 18px;margin-bottom:28px;border-radius:0 2px 2px 0;">
-      <span style="font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:#c9a05a;">Nouvelle commande reçue</span>
+      <span style="font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:#c9a05a;">Panier en attente de paiement : attendre « Paiement reçu »</span>
       <div style="margin-top:4px;font-family:Georgia,serif;font-size:22px;color:#0f0a04;letter-spacing:.06em;">${orderId}</div>
       <div style="margin-top:4px;font-size:12px;color:#9a8870;">${date}</div>
     </div>
@@ -174,7 +174,7 @@ function newOrderAdminHtml(order) {
         <td style="padding:8px 12px;font-size:12px;color:#2c2414;text-align:right;white-space:nowrap;width:120px;">${fmtPrice(subtotal)}</td>
       </tr>
       <tr style="background:#f5f0e8;">
-        <td style="padding:10px 12px;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:#2c2414;text-align:right;font-weight:600;">Total encaissé</td>
+        <td style="padding:10px 12px;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:#2c2414;text-align:right;font-weight:600;">Total à payer</td>
         <td style="padding:10px 12px;font-family:Georgia,serif;font-size:18px;color:#c9a05a;text-align:right;white-space:nowrap;">${fmtPrice(total)}</td>
       </tr>
     </table>
@@ -195,10 +195,10 @@ function confirmationClientHtml(order) {
 
   const body = `
     <!-- Message de bienvenue -->
-    <h1 style="margin:0 0 8px;font-family:Georgia,serif;font-size:26px;font-weight:400;color:#0f0a04;letter-spacing:.04em;">Merci, ${firstName} !</h1>
+    <h1 style="margin:0 0 8px;font-family:Georgia,serif;font-size:26px;font-weight:400;color:#0f0a04;letter-spacing:.04em;">Merci, ${esc(firstName)} !</h1>
     <p style="margin:0 0 28px;font-size:14px;line-height:1.8;color:#6b5a3a;">
       Votre commande a bien été reçue et est en cours de traitement.<br>
-      Nous mettons tout notre soin à préparer votre extrait de parfum avec la plus grande attention.
+      Votre paiement est confirmé.
     </p>
 
     <!-- Numéro de commande -->
@@ -220,14 +220,14 @@ function confirmationClientHtml(order) {
       </tr>
       <tr style="background:#f5f0e8;">
         <td style="padding:10px 12px;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:#2c2414;text-align:right;font-weight:600;">Total</td>
-        <td style="padding:10px 12px;font-family:Georgia,serif;font-size:18px;color:#c9a05a;text-align:right;white-space:nowrap;">${fmtPrice(total)}</td>
+        <td style="padding:10px 12px;font-family:Georgia,serif;font-size:18px;color:#c9a05a;text-align:right;white-space:nowrap;">${fmtPrice(order.amountPaid ?? total)}</td>
       </tr>
     </table>
 
     <!-- Délai de livraison -->
     <div style="background:#0f0a04;padding:20px 24px;margin-bottom:28px;text-align:center;">
       <div style="font-size:10px;letter-spacing:.24em;text-transform:uppercase;color:#c9a05a;margin-bottom:8px;">Délai de livraison estimé</div>
-      <div style="font-family:Georgia,serif;font-size:18px;color:#ffffff;">5 à 10 jours ouvrés</div>
+      <div style="font-family:Georgia,serif;font-size:18px;color:#ffffff;">${/collect/i.test(order.deliveryMode || '') ? 'Retrait à Vallauris : 1 à 2 jours ouvrés' : '3 à 5 jours ouvrés'}</div>
       <div style="margin-top:6px;font-size:11px;color:#9a8870;">selon votre localisation</div>
     </div>
 
@@ -347,7 +347,7 @@ class EmailService {
 
     await this._send({
       to: ADMIN_EMAIL,
-      subject: `🛍️ Nouvelle commande Cheirobom — ${order.orderId}`,
+      subject: `🛒 Pas encore payé, ne rien commander — ${order.orderId}`,
       html: newOrderAdminHtml(order),
     });
   }
@@ -418,10 +418,21 @@ class EmailService {
   // Appelé quand le paiement est confirmé (statut 'paid')
   async onPaymentConfirmed(order) {
     console.log(`[EmailService] onPaymentConfirmed — ${order.orderId}`);
+    if (!process.env.RESEND_API_KEY) throw new Error('RESEND_API_KEY manquant');
     await this._send({
       to: ADMIN_EMAIL,
       subject: `✅ Paiement reçu — ${order.orderId}`,
       html: paymentConfirmedAdminHtml(order),
+    });
+  }
+
+  async onCustomerConfirmation(order) {
+    const to = order.customer?.email;
+    if (!to) return;
+    await this._send({
+      to,
+      subject: `Votre commande Cheirobom — ${order.orderId}`,
+      html: confirmationClientHtml(order),
     });
   }
 }

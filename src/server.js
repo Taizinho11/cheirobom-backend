@@ -59,6 +59,7 @@ app.get('/api/health', (req, res) => {
     orderSavedInStripe: true,
     instantReviews: true,
     onlineWithdrawal: true,
+    paymentRetry: true,
     lastEmail: require('./services/EmailService').lastSend || null,
     time: new Date().toISOString(),
   });

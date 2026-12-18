@@ -18,13 +18,13 @@ class StripeProvider extends PaymentProvider {
     if (!this.webhookSecret) console.warn('STRIPE_WEBHOOK_SECRET absent — la signature des webhooks ne sera pas vérifiée');
   }
 
-  async createPayment({ orderId, amount, currency, description, redirectUrl, metadata }) {
+  async createPayment({ orderId, amount, currency, description, redirectUrl, metadata, customerEmail }) {
     const FREE_SHIPPING_THRESHOLD = 5000; // 50€ en centimes
     // Frais de port = 4,99 € comme sur le site. Le site n'envoie plus de ligne « Livraison » :
     // les frais ne sont comptés qu'ici (avant, ils l'étaient deux fois sous 45 € d'achat).
     const shippingCost = amount >= FREE_SHIPPING_THRESHOLD ? 0 : 499;
 
-    const session = await this.stripe.checkout.sessions.create({
+    const params = {
       mode: 'payment',
       line_items: [{
         price_data: {
@@ -72,7 +72,20 @@ class StripeProvider extends PaymentProvider {
 
       // ✅ AJOUT 3 — Demande le numéro de téléphone
       phone_number_collection: { enabled: true },
-    });
+    };
+
+    // Stripe envoie lui-même un reçu au client à cette adresse.
+    const email = /^[^\s@<>,;]+@[^\s@<>,;]+\.[a-z]{2,}$/i.test(customerEmail || '') ? customerEmail : null;
+    let session;
+    try {
+      session = await this.stripe.checkout.sessions.create(email
+        ? { ...params, customer_email: email, payment_intent_data: { receipt_email: email } }
+        : params);
+    } catch (err) {
+      // Adresse refusée par Stripe : le paiement reste possible sans pré-remplissage.
+      if (!email || !/email/i.test(err.param || err.message)) throw err;
+      session = await this.stripe.checkout.sessions.create(params);
+    }
 
     return { paymentId: session.id, checkoutUrl: session.url };
   }
@@ -98,6 +111,10 @@ class StripeProvider extends PaymentProvider {
     };
   }
 
+  async markNotified(paymentId) {
+    await this.stripe.checkout.sessions.update(paymentId, { metadata: { notified: '1' } });
+  }
+
   async handleWebhook(body, headers) {
     // Valider la signature Stripe si STRIPE_WEBHOOK_SECRET est défini
     if (this.webhookSecret) {
@@ -114,6 +131,8 @@ class StripeProvider extends PaymentProvider {
     const parsed = typeof body === 'string' || Buffer.isBuffer(body) ? JSON.parse(body) : body;
     const sessionId = parsed?.data?.object?.id;
     if (!sessionId) throw new Error('Webhook Stripe : data.object.id manquant');
+    // Autre type d'événement Stripe : rien à faire, et surtout pas d'erreur.
+    if (!String(sessionId).startsWith('cs_')) return { paymentId: sessionId, paid: false, status: 'ignored' };
     return this.getPayment(sessionId);
   }
 }
