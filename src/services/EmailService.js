@@ -1,8 +1,8 @@
 const { Resend } = require('resend');
 
 const ADMIN_EMAIL  = 'boutique.cheirobom@gmail.com';
-// MAIL_FROM : à définir une fois le domaine vérifié chez Resend (sinon les clients ne reçoivent rien).
-const FROM_ADDRESS = process.env.MAIL_FROM || 'onboarding@resend.dev';
+// Domaine cheirobom.fr vérifié chez Resend. Les réponses des clients vont à la boîte de la boutique.
+const FROM_ADDRESS = process.env.MAIL_FROM || 'commande@cheirobom.fr';
 const FROM_NAME    = 'Cheirobom';
 
 // Prix stockés en centimes dans checkout.js → on divise par 100
@@ -326,6 +326,7 @@ class EmailService {
     try {
       const { data, error } = await this._getClient().emails.send({
         from: `${FROM_NAME} <${FROM_ADDRESS}>`,
+        replyTo: ADMIN_EMAIL,
         to,
         subject,
         html,
